@@ -11,7 +11,7 @@ set -euo pipefail
 
 usage() {
   cat <<'HELP'
-run.sh --backend serial|openblas|mkl|cuda --cpus ID,ID,... [options] -- INPUT OUTPUT [4C args]
+run.sh --backend serial|serial_mkl|openblas|mkl|cuda --cpus ID,ID,... [options] -- INPUT OUTPUT [4C args]
   --ranks N       Defaults to one MPI rank per CPU. Use 1 for the threaded reference.
   --binary FILE   Override the corresponding Razerw 4C_0 executable.
   --blas FILE     Override the corresponding LP64 runtime shared library.
@@ -48,10 +48,14 @@ case $backend in
   openblas)
     build=builds_tkOpenMP_/openblasThreadOpenMP_NO_TPETRA_INST_6.3
     default_blas=$ob/install_OpenMP_Thread/lib/libopenblas.so.0 ;;
-  mkl)
-    build=builds_tkOpenMP_/mklRT_NO_TPETRA_INST_6.3
+  serial_mkl|mkl)
+    if [[ $backend == serial_mkl ]]; then
+      build=builds_tkSerial_/mklRT_6.3
+    else
+      build=builds_tkOpenMP_/mklRT_NO_TPETRA_INST_6.3
+    fi
     default_blas=$tpl/oneapi_base/install/mkl/2026.1/lib/libmkl_rt.so ;;
-  *) die "Specify --backend serial, openblas, mkl or cuda." ;;
+  *) die "Specify --backend serial, serial_mkl, openblas, mkl or cuda." ;;
 esac
 # Prefer this profile's Trilinos over inherited paths from another build.
 trilinos=$HOME/rd/Trilinos_Base/Upstream_E_int_${build#builds_t}/install/lib
@@ -92,8 +96,13 @@ else
 fi
 export OMP_NUM_THREADS=$threads OMP_THREAD_LIMIT=$threads OMP_DYNAMIC=FALSE
 export KOKKOS_NUM_THREADS=$threads OPENBLAS_NUM_THREADS=$threads OPENBLAS_DEFAULT_NUM_THREADS=$threads
-if [[ $backend == mkl ]]; then
-  export MKL_THREADING_LAYER=GNU MKL_INTERFACE_LAYER=LP64 MKL_DYNAMIC=FALSE MKL_NUM_THREADS=$threads
+if [[ $backend == mkl || $backend == serial_mkl ]]; then
+  export MKL_INTERFACE_LAYER=LP64 MKL_DYNAMIC=FALSE MKL_NUM_THREADS=$threads
+  if [[ $backend == serial_mkl ]]; then
+    export MKL_THREADING_LAYER=SEQUENTIAL MKL_DOMAIN_NUM_THREADS=MKL_DOMAIN_ALL=1
+  else
+    export MKL_THREADING_LAYER=GNU
+  fi
 elif [[ $backend == cuda ]]; then
   export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES-0} KOKKOS_DEVICE_ID=0
   [[ -n $CUDA_VISIBLE_DEVICES && $CUDA_VISIBLE_DEVICES != *,* ]] || die "Select exactly one visible GPU."
@@ -138,7 +147,7 @@ while read -r lib arrow path rest; do
 done <<< "$libraries"
 
 launch=(taskset -c "$cpus" mpirun -np "$ranks" --bind-to none --map-by slot)
-if [[ $backend == serial || $backend == cuda ]]; then
+if [[ $backend == serial || $backend == serial_mkl || $backend == cuda ]]; then
   launch+=(bash -c 'IFS=, read -ra cpus <<< "$1"; shift; exec taskset -c "${cpus[OMPI_COMM_WORLD_LOCAL_RANK]}" "$@"' rank "$cpus")
 fi
 "${launch[@]}" "$binary" "$@"

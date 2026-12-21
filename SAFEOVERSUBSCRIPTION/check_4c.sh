@@ -10,17 +10,28 @@
 set -euo pipefail
 
 if [[ ${1:-} != --cpus || ${2:-} != *,* ]]; then
-  echo "Usage: $0 --cpus 0,2,4,6 [openblas mkl cuda]" >&2
+  echo "Usage: $0 --cpus 0,2,4,6 [serial openblas serial_mkl mkl cuda]" >&2
   exit 2
 fi
 cpus=$2
 shift 2
 if (( $# == 0 )); then set -- openblas mkl cuda; fi
+# Include each requested backend's reference once, even for an MKL-only run.
+backends=()
+declare -A selected=()
+add_backend() {
+  if [[ ! ${selected[$1]+yes} ]]; then
+    backends+=("$1")
+    selected[$1]=1
+  fi
+}
 for backend in "$@"; do
   case $backend in
-    openblas|mkl|cuda) ;;
+    serial|openblas|cuda) add_backend serial ;;
+    serial_mkl|mkl) add_backend serial_mkl ;;
     *) echo "Unknown backend $backend" >&2; exit 2 ;;
   esac
+  add_backend "$backend"
 done
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -54,19 +65,14 @@ check_run() {
 
 for fixture in patchtest varying_roughness; do
   input="$here/../tests/input_files/roughcontact2d_mirco_$fixture.4C.yaml"
+  reference=
   for ranks in 1 2; do
-    check_run serial
-    if ((ranks == 1)); then
-      one_rank=$calls
-    elif [[ $calls != "$one_rank" ]]; then
-      echo "Serial MIRCO call count changed from $one_rank to $calls with $ranks ranks" >&2
-      exit 1
-    fi
-    reference=$calls
-    for backend in "$@"; do
+    for backend in "${backends[@]}"; do
       check_run "$backend"
-      if [[ $calls != "$reference" ]]; then
-        echo "$backend made $calls MIRCO calls, serial made $reference" >&2
+      if [[ -z $reference ]]; then
+        reference=$calls
+      elif [[ $calls != "$reference" ]]; then
+        echo "$backend with $ranks rank(s) made $calls MIRCO calls, expected $reference" >&2
         exit 1
       fi
     done

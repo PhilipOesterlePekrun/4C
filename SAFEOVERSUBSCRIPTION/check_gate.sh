@@ -9,7 +9,7 @@
 
 # Compile the production gate and a small driver against installed Kokkos.
 set -euo pipefail
-if (($# != 2)); then echo "Usage: $0 openblas|mkl|cuda|serial CPU,CPU,..." >&2; exit 2; fi
+if (($# != 2)); then echo "Usage: $0 openblas|mkl|cuda|serial|serial_mkl CPU,CPU,..." >&2; exit 2; fi
 backend=$1
 cpus=$2
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -26,6 +26,9 @@ case $backend in
     blas=$ob/install_OpenMP_Thread/lib/libopenblas.so.0
     flags+=(-fopenmp)
     link+=(-fopenmp) ;;
+  serial_mkl)
+    suffix=kSerial_/mklRT
+    blas=$tpl/oneapi_base/install/mkl/2026.1/lib/libmkl_rt.so ;;
   mkl)
     suffix=kOpenMP_/mklRT_NO_TPETRA_INST
     blas=$tpl/oneapi_base/install/mkl/2026.1/lib/libmkl_rt.so

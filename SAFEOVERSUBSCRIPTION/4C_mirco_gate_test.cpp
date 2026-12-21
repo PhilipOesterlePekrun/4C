@@ -65,7 +65,8 @@ namespace
     MPI_Comm_size(MPI_COMM_WORLD, &size);
     const char* name = std::getenv("FOUR_C_MIRCO_BACKEND");
     check(name && FourC::CONTACT::MircoExecution::enabled(), "run through run.sh");
-    const bool ordered = std::string_view(name) != "serial";
+    const std::string_view backend(name);
+    const bool ordered = backend != "serial" && backend != "serial_mkl";
 
     // Independent, process-shared counters for arrival, exclusivity and completion.
     static_assert(std::atomic_ref<int>::is_always_lock_free);
@@ -131,6 +132,11 @@ namespace
 #endif
     }
     check(calls == rounds, "callback count");
+    if (backend == "serial_mkl")
+    {
+      auto max_threads = reinterpret_cast<int (*)()>(dlsym(RTLD_DEFAULT, "MKL_Get_Max_Threads"));
+      check(max_threads && max_threads() == 1, "serial MKL after BLAS work");
+    }
     double total;
     MPI_Reduce(&parked_cpu, &total, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
     if (rank == 0)

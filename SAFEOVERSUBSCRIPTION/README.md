@@ -8,17 +8,19 @@ A direct launch without `FOUR_C_MIRCO_BACKEND` leaves the MPI node loop concurre
 
 Use Bash and the installed CMake 4.4 on Razerw. The command files and adjacent
 JSON presets are in the two `aux` checkouts on both machines. Source the files
-once per shell. The following example builds the OpenBLAS pair.
+once per shell. The following example builds both MKL profiles.
 
 ```bash
 source ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.txt
 source ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.txt
-build_safe63_trilinos openblas 6
-build_safe63_fourc openblas 6
+build_safe63_trilinos serial_mkl 6
+build_safe63_fourc serial_mkl 6
+build_safe63_trilinos mkl 6
+build_safe63_fourc mkl 6
 ```
 
 Use the same backend for both commands. The last argument controls build jobs.
-The command files also contain the lines for `serial`, `mkl` and `cuda`.
+The command files also contain the lines for `serial`, `openblas` and `cuda`.
 Build one profile at a time. Each gets separate build and install paths
 ending in `_6.3` before any `/build` or `/install` suffix.
 
@@ -26,8 +28,13 @@ ending in `_6.3` before any `/build` or `/install` suffix.
 | --- | --- | --- | --- |
 | `serial` | Kokkos Serial | serial OpenBLAS | concurrent MPI reference |
 | `openblas` | Kokkos OpenMP | OpenMP OpenBLAS | one rank at a time |
+| `serial_mkl` | Kokkos Serial | sequential oneMKL 2026.1, LP64 | concurrent MPI reference |
 | `mkl` | Kokkos OpenMP | oneMKL 2026.1, GNU threads, LP64 | one rank at a time |
 | `cuda` | Kokkos CUDA | cuBLAS and cuSOLVER, serial host OpenBLAS | one rank per GPU turn |
+
+Compare `openblas` with `serial` and `mkl` with `serial_mkl`. Both serial
+profiles pin each MPI rank to one CPU and bypass the gate. `serial_mkl`
+uses `MKL_THREADING_LAYER=SEQUENTIAL` and one MKL thread per rank.
 
 Trilinos 16.2.2 includes Epetra. All profiles use its bundled Kokkos and
 Kokkos Kernels, Serial Tpetra and unthreaded Epetra. Keep the existing
@@ -57,6 +64,7 @@ out=$(mktemp -d "$HOME/rd/4C_Base/run-mirco.XXXXXXXX")
 "$safe/run.sh" --backend serial   --cpus 0,2,4,6 -- "$input" "$out/mpi"
 "$safe/run.sh" --backend openblas --cpus 0,2,4,6 --ranks 1 -- "$input" "$out/omp"
 "$safe/run.sh" --backend openblas --cpus 0,2,4,6 -- "$input" "$out/hybrid"
+"$safe/run.sh" --backend serial_mkl --cpus 0,2,4,6 -- "$input" "$out/mpi_mkl"
 "$safe/run.sh" --backend mkl      --cpus 0,2,4,6 -- "$input" "$out/mkl"
 CUDA_VISIBLE_DEVICES=0 "$safe/run.sh" --backend cuda --cpus 0,2,4,6 -- "$input" "$out/gpu"
 ```
@@ -111,7 +119,7 @@ cd ~/rd/4C_Base
 ```
 
 `check_gate.sh` compiles a small driver after Trilinos installation and 4C
-configuration. Repeat with `mkl`, `cuda` or `serial`. It checks startup,
+configuration. Repeat with `mkl`, `cuda`, `serial` or `serial_mkl`. It checks startup,
 repeated arrivals, rank order, completion, Kokkos reductions and BLAS products.
 OpenMP checks include primary affinity and thread counts during both phases.
 `outside_callback_cpu_s` includes switching, synchronization and worker
@@ -119,8 +127,9 @@ spin across ranks.
 
 `check_4c.sh` needs the full binaries. It runs the patch and varying-roughness
 cases with one and two ranks, checks all four displacements per run and
-compares global solve counts. Append a subset such as `openblas mkl` to
-test only those backends against the required `serial` reference.
+compares global solve counts across all selected builds and rank counts.
+By default it runs all five profiles. Append `mkl` to check the MKL pair
+alone, or `openblas` for the OpenBLAS pair. CUDA uses `serial` as its reference.
 Logs and numerical output are retained in a fresh `.codex-tmp/check-4c.*`
 directory under the working directory.
 

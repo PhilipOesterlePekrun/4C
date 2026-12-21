@@ -17,8 +17,11 @@
 #include <type_traits>
 #include <vector>
 
-#if defined(__linux__) && defined(KOKKOS_ENABLE_OPENMP)
+#ifdef __linux__
 #include <dlfcn.h>
+#endif
+
+#if defined(__linux__) && defined(KOKKOS_ENABLE_OPENMP)
 #include <omp.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -52,6 +55,7 @@ namespace CONTACT::MircoExecution
     {
       disabled,
       serial,
+      serial_mkl,
       cuda,
       openblas,
       mkl
@@ -62,13 +66,14 @@ namespace CONTACT::MircoExecution
       const auto name = setting("FOUR_C_MIRCO_BACKEND");
       if (name.empty()) return disabled;
       if (name == "serial") return serial;
+      if (name == "serial_mkl") return serial_mkl;
       if (name == "cuda") return cuda;
       if (name == "openblas") return openblas;
       if (name == "mkl") return mkl;
       fail("Unknown FOUR_C_MIRCO_BACKEND.");
     }
 
-#if defined(__linux__) && defined(KOKKOS_ENABLE_OPENMP)
+#ifdef __linux__
     template <class Function>
     Function symbol(const char* name)
     {
@@ -76,7 +81,9 @@ namespace CONTACT::MircoExecution
       if (!address) fail(dlerror());
       return reinterpret_cast<Function>(address);
     }
+#endif
 
+#if defined(__linux__) && defined(KOKKOS_ENABLE_OPENMP)
     void pin(int cpu)
     {
       cpu_set_t mask;
@@ -271,8 +278,15 @@ namespace CONTACT::MircoExecution
     MPI_Comm_rank(node, &rank);
     MPI_Comm_size(node, &size);
 
-    if (mode == serial)
+    if (mode == serial || mode == serial_mkl)
     {
+#ifdef __linux__
+      if (mode == serial_mkl && (setting("MKL_THREADING_LAYER") != "SEQUENTIAL" ||
+                                    setting("MKL_INTERFACE_LAYER") != "LP64" ||
+                                    dlsym(RTLD_DEFAULT, "openblas_get_parallel") ||
+                                    symbol<int (*)()>("MKL_Get_Max_Threads")() != 1))
+        fail("Expected sequential LP64 oneMKL for the serial MKL reference.");
+#endif
 #ifdef KOKKOS_ENABLE_SERIAL
       if (std::is_same_v<Kokkos::DefaultExecutionSpace, Kokkos::Serial>) return;
 #endif
@@ -311,7 +325,7 @@ namespace CONTACT::MircoExecution
 
   void run(MPI_Comm interface_comm, const std::function<void()>& work)
   {
-    if (!enabled() || mode == serial) return work();
+    if (!enabled() || mode == serial || mode == serial_mkl) return work();
     if (running) fail("Recursive entry into the MIRCO node phase.");
     running = true;
     int relation;
