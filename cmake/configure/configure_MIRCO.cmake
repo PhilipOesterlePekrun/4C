@@ -41,14 +41,15 @@ else() # Fetch MIRCO from GIT repository
     set(MIRCO_CLANGCUDA "OFF")
   endif()
 
-  set(MIRCO_GIT_REPO "https://github.com/imcs-compsim/MIRCO.git")
-  set(MIRCO_GIT_TAG "0846e745aeda1ce7f11ceaa824dd411bd2775a68") # latest hash as of 2026-09-29
+  set(MIRCO_GIT_REPO "https://github.com/PhilipOesterlePekrun/MIRCO.git")
+  set(MIRCO_GIT_TAG "0c3c9afee65994aad0432da1137326ee4a0c9f68") # perfImprovements_2
 
   set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
   fetchcontent_declare(
     mirco
     GIT_REPOSITORY ${MIRCO_GIT_REPO}
     GIT_TAG ${MIRCO_GIT_TAG}
+    GIT_SUBMODULES ""
     )
   fetchcontent_makeavailable(mirco)
   # MIRCO requires a specific path, possibly due to inconsistent naming "mirco" vs "mirco_lib".
