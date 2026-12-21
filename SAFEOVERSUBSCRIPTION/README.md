@@ -6,23 +6,25 @@ A direct launch without `FOUR_C_MIRCO_BACKEND` leaves the MPI node loop concurre
 
 ## Razerw builds
 
-Use Bash and the installed CMake 4.4 on Razerw. The command files and adjacent
-JSON presets are in the two `aux` checkouts on both machines. Source the files
-once per shell. The following example builds both MKL profiles.
+On Razerw, open these two command files in order.
+
+1. `~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.txt`
+2. `~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.txt`
+
+Paste one line or the entire first file into Bash. Once the selected Trilinos
+installs succeed, paste the matching lines from the second file. For example,
+these two commands build the Serial MKL reference.
 
 ```bash
-source ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.txt
-source ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.txt
-build_safe63_trilinos serial_mkl 6
-build_safe63_fourc serial_mkl 6
-build_safe63_trilinos mkl 6
-build_safe63_fourc mkl 6
+bash ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.sh serial_mkl 6
+bash ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.sh serial_mkl 6
 ```
 
-Use the same backend for both commands. The last argument controls build jobs.
-The command files also contain the lines for `serial`, `openblas` and `cuda`.
-Build one profile at a time. Each gets separate build and install paths
-ending in `_6.3` before any `/build` or `/install` suffix.
+The last number controls parallel build jobs. Each command runs in its own
+shell and uses the adjacent JSON presets with CMake 4.4. The build settings
+expire when the command finishes. You can start `run.sh` in a fresh terminal.
+It selects the matching executable and libraries and sets the thread counts
+and rank placement for the CPUs you specify.
 
 | Backend | MIRCO execution space | BLAS and LAPACK | Node loop |
 | --- | --- | --- | --- |
@@ -44,7 +46,7 @@ provide two missing Tpetra host hash table symbols when only Serial is
 instantiated. Kokkos keeps its full OpenMP pool throughout the run.
 
 4C fetches `PhilipOesterlePekrun/MIRCO` at
-`0c3c9afee65994aad0432da1137326ee4a0c9f68`. The command file reuses local Git
+`0c3c9afee65994aad0432da1137326ee4a0c9f68`. The 4C build script reuses local Git
 objects for FetchContent, including the September CUDA build's dependency
 clones. Each new build gets its own checkout of the pinned revision.
 No standalone MIRCO installation is needed.
