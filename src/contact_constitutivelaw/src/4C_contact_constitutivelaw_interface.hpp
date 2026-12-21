@@ -79,6 +79,8 @@ namespace CONTACT
     void assemble_reg_tangent_forces_penalty() override;
 
    private:
+    void assemble_owned_nodes(bool& localisincontact, bool& localactivesetchange);
+
     /** \brief multi-scale constitutive law used for the contact containing information
      i.e. on the micro roughness
      */

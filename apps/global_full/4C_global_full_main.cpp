@@ -10,6 +10,7 @@
 
 #include "4C_comm_mpi_abort_terminate_handler.hpp"
 #include "4C_comm_utils.hpp"
+#include "4C_contact_constitutivelaw_mirco_execution.hpp"
 #include "4C_global_data.hpp"
 #include "4C_global_full_io.hpp"
 #include "4C_global_legacy_module.hpp"
@@ -21,8 +22,11 @@
 #include "4C_utils_singleton_owner.hpp"
 
 #include <Kokkos_Core.hpp>
+#include <Teuchos_TimeMonitor.hpp>
+#include <Tpetra_KokkosClassic_DefaultNode_config.h>
 #include <unistd.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -53,7 +57,8 @@ int main(int argc, char* argv[])
 {
   // Initialize MPI and use RAII to create a guard object that will finalize MPI when it goes out of
   // scope.
-  MPI_Init(&argc, &argv);
+  int provided;
+  MPI_Init_thread(&argc, &argv, MPI_THREAD_FUNNELED, &provided);
   struct CleanUpMPI
   {
     ~CleanUpMPI() { MPI_Finalize(); }
@@ -64,6 +69,11 @@ int main(int argc, char* argv[])
 
   // Kokkos should be initialized right after MPI.
   Kokkos::ScopeGuard kokkos_guard{};
+  CONTACT::MircoExecution::Scope mirco_scope;
+#if !defined(FOUR_C_WITH_MIRCO) || !defined(HAVE_TPETRA_DEFAULTNODE_SERIALWRAPPERNODE)
+  if (CONTACT::MircoExecution::enabled())
+    FOUR_C_THROW("The MIRCO benchmark launcher requires MIRCO and Tpetra Serial.");
+#endif
 
   auto arguments = parse_command_line(argc, argv);
   Core::Communication::CommConfig config{
@@ -214,6 +224,20 @@ void run(CommandlineArguments& cli_args, Core::Communication::Communicators& com
     TEUCHOS_FUNC_TIME_MONITOR("Calculation");
 
     entrypoint_switch();
+  }
+
+  if (CONTACT::MircoExecution::enabled())
+  {
+    // Teuchos can omit a timer from the intersection if any rank had no calls.
+    // Count the pinned MIRCO library's actual solves, including zero-work ranks.
+    const auto timer = Teuchos::TimeMonitor::lookupCounter("Evaluate()");
+    const long long calls = timer.is_null() ? 0 : timer->numCalls();
+    long long total = 0;
+    MPI_Reduce(&calls, &total, 1, MPI_LONG_LONG_INT, MPI_SUM, 0, communicators.global_comm());
+    if (Core::Communication::my_mpi_rank(communicators.global_comm()) == 0)
+      std::cout << std::format("MIRCO_SUMMARY backend={} ranks={} calls={}\n",
+          std::getenv("FOUR_C_MIRCO_BACKEND"),
+          Core::Communication::num_mpi_ranks(communicators.global_comm()), total);
   }
 
   write_timemonitor(communicators.local_comm());

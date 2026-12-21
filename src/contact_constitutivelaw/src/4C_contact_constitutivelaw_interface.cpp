@@ -9,9 +9,13 @@
 
 #include "4C_contact_constitutivelaw_contactconstitutivelaw.hpp"
 #include "4C_contact_constitutivelaw_contactconstitutivelaw_parameter.hpp"
+#include "4C_contact_constitutivelaw_mirco.hpp"
+#include "4C_contact_constitutivelaw_mirco_execution.hpp"
 #include "4C_contact_input.hpp"
 #include "4C_fem_discretization.hpp"
 #include "4C_utils_exceptions.hpp"
+
+#include <Teuchos_TimeMonitor.hpp>
 
 FOUR_C_NAMESPACE_OPEN
 
@@ -30,6 +34,26 @@ CONTACT::ConstitutivelawInterface::ConstitutivelawInterface(
 /*----------------------------------------------------------------------*
  *----------------------------------------------------------------------*/
 void CONTACT::ConstitutivelawInterface::assemble_reg_normal_forces(
+    bool& localisincontact, bool& localactivesetchange)
+{
+#ifdef FOUR_C_WITH_MIRCO
+  if (dynamic_cast<CONSTITUTIVELAW::MircoConstitutiveLaw*>(coconstlaw_.get()))
+  {
+    TEUCHOS_FUNC_TIME_MONITOR("CONTACT::ConstitutiveLaw::node phase");
+    // All ranks participate, even those with no owned or active source nodes.
+    MircoExecution::run(get_comm(),
+        [&]()
+        {
+          TEUCHOS_FUNC_TIME_MONITOR("CONTACT::ConstitutiveLaw::owned node work");
+          assemble_owned_nodes(localisincontact, localactivesetchange);
+        });
+    return;
+  }
+#endif
+  assemble_owned_nodes(localisincontact, localactivesetchange);
+}
+
+void CONTACT::ConstitutivelawInterface::assemble_owned_nodes(
     bool& localisincontact, bool& localactivesetchange)
 {
   // loop over all source row nodes on the current interface
