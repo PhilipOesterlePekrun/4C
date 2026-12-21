@@ -16,12 +16,12 @@ installs succeed, paste the matching lines from the second file. For example,
 these two commands build the Serial MKL reference.
 
 ```bash
-bash ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.sh serial_mkl 6
-bash ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.sh serial_mkl 6
+bash ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.sh serial_mkl
+bash ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.sh serial_mkl
 ```
 
-The last number controls parallel build jobs. Each command runs in its own
-shell and uses the adjacent JSON presets with CMake 4.4. The build settings
+All Razerw builds use six parallel jobs. Each command runs in its own shell
+and uses the adjacent JSON presets with CMake 4.4. The build settings
 expire when the command finishes. You can start `run.sh` in a fresh terminal.
 It selects the matching executable and libraries and sets the thread counts
 and rank placement for the CPUs you specify.
@@ -53,10 +53,15 @@ No standalone MIRCO installation is needed.
 
 ## Run
 
-Choose logical CPU IDs from the current allocation, one per physical core.
-`lscpu -e=CPU,CORE,SOCKET` shows the guest topology. The example uses the
-first four distinct cores reported on Razerw. Run from the input directory
-so companion files resolve. Use a fresh output directory for each experiment.
+The examples use four WSL guest CPU IDs for a functional check. For multiscale
+scaling runs on Razerw, follow the paper's `sim/standaloneMirco/inputScript`
+procedure. First restrict the WSL VM to the 16 E cores in Windows and verify
+the mask. Then select guest CPUs from 0 through 15 with `--cpus`. Guest IDs
+alone cannot select a physical core type. Restore the original Windows
+affinity after the campaign.
+
+Run from the input directory so companion files resolve. Use a fresh output
+directory for each experiment.
 
 ```bash
 safe=$HOME/rd/4C_Base/4C_0/SAFEOVERSUBSCRIPTION
