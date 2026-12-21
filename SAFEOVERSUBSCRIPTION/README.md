@@ -20,6 +20,16 @@ bash ~/rd/Trilinos_Base/aux/BUILD/SafeOversubscription_6.3.sh serial_mkl
 bash ~/rd/4C_Base/aux/MIRCO_paper_interface/BUILD/SafeOversubscription_6.3.sh serial_mkl
 ```
 
+For 4C source edits, rerun only the matching 4C command. CMake configures
+again and Ninja reuses the cached build and unchanged objects. A new Trilinos
+install, changed 4C preset files or build script, or an unrecognized build
+directory causes a fresh 4C build, including the FetchContent checkouts.
+
+Each Trilinos command starts fresh, including the install and BLAS paths.
+Before a fresh build, the script renames any existing output for that profile
+to a sibling ending in `.previous-<timestamp>`. These backups use disk space
+until removed. Rebuild the matching 4C profile after reinstalling Trilinos.
+
 All Razerw builds use six parallel jobs. Each command runs in its own shell
 and uses the adjacent JSON presets with CMake 4.4. The build settings
 expire when the command finishes. You can start `run.sh` in a fresh terminal.
