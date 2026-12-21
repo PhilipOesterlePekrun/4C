@@ -53,7 +53,12 @@ case $backend in
     default_blas=$tpl/oneapi_base/install/mkl/2026.1/lib/libmkl_rt.so ;;
   *) die "Specify --backend serial, openblas, mkl or cuda." ;;
 esac
-binary=${binary:-$base/$build/4C}
+# Prefer this profile's Trilinos over inherited paths from another build.
+trilinos=$HOME/rd/Trilinos_Base/Upstream_E_int_${build#builds_t}/install/lib
+if [[ -z $binary ]]; then
+  binary=$base/$build/4C
+  export LD_LIBRARY_PATH="$trilinos${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 blas=${blas:-$default_blas}
 [[ $cpus =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ ]] || die "Specify --cpus as comma-separated CPU IDs."
 IFS=, read -ra ids <<< "$cpus"
@@ -69,12 +74,12 @@ PY
 
 # Let libgomp see the entire allocation at process startup. CUDA and Serial
 # instead enter 4C pinned to the rank's CPU and keep that binding throughout.
-for name in $(compgen -e); do
+while IFS= read -r name; do
   case $name in
     OMP_*|GOMP_*|KMP_*|KOKKOS_*|MKL_*|OPENBLAS_*|FOUR_C_MIRCO_*|OMPI_MPI_THREAD_LEVEL)
       unset "$name" ;;
   esac
-done
+done < <(compgen -e)
 [[ -z ${LD_PRELOAD:-} ]] || die "Clear LD_PRELOAD before selecting a BLAS backend."
 export FOUR_C_MIRCO_BACKEND=$backend
 if [[ $backend == openblas || $backend == mkl ]]; then
@@ -96,7 +101,12 @@ fi
 printf 'MIRCO_LAUNCH backend=%s ranks=%s cpus=%s threads=%s places=%s spin=%s gpu=%s\n' \
   "$backend" "$ranks" "$cpus" "$threads" "${OMP_PLACES:-none}" "${GOMP_SPINCOUNT:-0}" "${CUDA_VISIBLE_DEVICES:-none}" >&2
 printf 'binary=%q blas=%q\n' "$binary" "$blas" >&2
-if ((dry)); then printf 'args: %q\n' "$@"; exit 0; fi
+if ((dry)); then
+  printf '4C arguments'
+  printf ' %q' "$@"
+  printf '\n'
+  exit 0
+fi
 [[ -f $binary && -x $binary ]] || die "Missing executable $binary"
 [[ -f $blas && -r $blas ]] || die "Missing shared library $blas"
 blas=$(realpath -e "$blas")
@@ -111,9 +121,12 @@ for lib in libblas.so.3 liblapack.so.3 libopenblas.so.0; do
   ln -s "$blas" "$runtime/$lib"
 done
 export LD_LIBRARY_PATH="$runtime:$(dirname "$blas"):$tpl/ParMETIS_base/install/lib:$tpl/METIS_base/install/lib:$tpl/superlu_dist_base/install/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-if [[ $backend == cuda ]]; then export LD_LIBRARY_PATH=/usr/local/cuda-12.8/lib64:/usr/lib/wsl/lib:$LD_LIBRARY_PATH; fi
+if [[ $backend == cuda ]]; then export LD_LIBRARY_PATH=/usr/local/cuda-13.4/lib64:/usr/lib/wsl/lib:$LD_LIBRARY_PATH; fi
 export TMPDIR="$runtime"
 libraries=$(ldd "$binary")
+if [[ $backend == cuda ]] && grep -E 'libcudart[.]so[.]([0-9]|1[0-2])([. ]|$)' <<< "$libraries" >&2; then
+  die "Incompatible CUDA runtime. Use CUDA 13.4 throughout this stack."
+fi
 if grep -E 'not found|lib(iomp|omp)\.so|libiomp5|libmkl_intel_thread' <<< "$libraries" >&2; then
   die "Unresolved dependency or incompatible OpenMP runtime."
 fi

@@ -251,6 +251,7 @@ namespace CONTACT::MircoExecution
     MPI_Comm node = MPI_COMM_NULL;
     int rank = 0, size = 0;
     Backend mode = disabled;
+    bool running = false;
   }  // namespace
 
   Scope::Scope()
@@ -311,6 +312,8 @@ namespace CONTACT::MircoExecution
   void run(MPI_Comm interface_comm, const std::function<void()>& work)
   {
     if (!enabled() || mode == serial) return work();
+    if (running) fail("Recursive entry into the MIRCO node phase.");
+    running = true;
     int relation;
     MPI_Comm_compare(interface_comm, MPI_COMM_WORLD, &relation);
     if (relation != MPI_IDENT && relation != MPI_CONGRUENT)
@@ -336,6 +339,7 @@ namespace CONTACT::MircoExecution
       else
         team->run(work);
 #endif
+      running = false;
     }
     catch (const std::exception& error)
     {

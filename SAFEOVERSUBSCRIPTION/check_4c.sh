@@ -56,6 +56,12 @@ for fixture in patchtest varying_roughness; do
   input="$here/../tests/input_files/roughcontact2d_mirco_$fixture.4C.yaml"
   for ranks in 1 2; do
     check_run serial
+    if ((ranks == 1)); then
+      one_rank=$calls
+    elif [[ $calls != "$one_rank" ]]; then
+      echo "Serial MIRCO call count changed from $one_rank to $calls with $ranks ranks" >&2
+      exit 1
+    fi
     reference=$calls
     for backend in "$@"; do
       check_run "$backend"

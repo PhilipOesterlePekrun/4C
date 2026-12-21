@@ -58,7 +58,8 @@ int main(int argc, char* argv[])
   // Initialize MPI and use RAII to create a guard object that will finalize MPI when it goes out of
   // scope.
   int provided;
-  MPI_Init_thread(&argc, &argv, MPI_THREAD_FUNNELED, &provided);
+  if (MPI_Init_thread(&argc, &argv, MPI_THREAD_FUNNELED, &provided) != MPI_SUCCESS)
+    return EXIT_FAILURE;
   struct CleanUpMPI
   {
     ~CleanUpMPI() { MPI_Finalize(); }
@@ -232,12 +233,18 @@ void run(CommandlineArguments& cli_args, Core::Communication::Communicators& com
     // Count the pinned MIRCO library's actual solves, including zero-work ranks.
     const auto timer = Teuchos::TimeMonitor::lookupCounter("Evaluate()");
     const long long calls = timer.is_null() ? 0 : timer->numCalls();
+    const double seconds = timer.is_null() ? 0.0 : timer->totalElapsedTime();
+    const auto comm = communicators.global_comm();
     long long total = 0;
-    MPI_Reduce(&calls, &total, 1, MPI_LONG_LONG_INT, MPI_SUM, 0, communicators.global_comm());
-    if (Core::Communication::my_mpi_rank(communicators.global_comm()) == 0)
-      std::cout << std::format("MIRCO_SUMMARY backend={} ranks={} calls={}\n",
-          std::getenv("FOUR_C_MIRCO_BACKEND"),
-          Core::Communication::num_mpi_ranks(communicators.global_comm()), total);
+    double sum = 0.0, maximum = 0.0;
+    MPI_Reduce(&calls, &total, 1, MPI_LONG_LONG_INT, MPI_SUM, 0, comm);
+    MPI_Reduce(&seconds, &sum, 1, MPI_DOUBLE, MPI_SUM, 0, comm);
+    MPI_Reduce(&seconds, &maximum, 1, MPI_DOUBLE, MPI_MAX, 0, comm);
+    if (Core::Communication::my_mpi_rank(comm) == 0)
+      std::cout << std::format(
+          "MIRCO_SUMMARY backend={} ranks={} calls={} evaluate_sum_s={} evaluate_max_s={}\n",
+          std::getenv("FOUR_C_MIRCO_BACKEND"), Core::Communication::num_mpi_ranks(comm), total, sum,
+          maximum);
   }
 
   write_timemonitor(communicators.local_comm());
