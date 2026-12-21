@@ -74,6 +74,15 @@ endif()
 # We only support Trilinos versions that provide a config file.
 find_package(Trilinos REQUIRED)
 
+# Amesos calls amd_defaults directly. Trilinos 16.2 can export only UMFPACK,
+# which leaves the executable link with gold missing the AMD dependency.
+if(Amesos_ENABLE_UMFPACK
+   AND TARGET Amesos::amesos
+   AND TARGET SuiteSparse::AMD
+   )
+  target_link_libraries(Amesos::amesos INTERFACE SuiteSparse::AMD)
+endif()
+
 message(STATUS "Trilinos version: ${Trilinos_VERSION}")
 message(STATUS "Trilinos packages: ${Trilinos_PACKAGE_LIST}")
 
