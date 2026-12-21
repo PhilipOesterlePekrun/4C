@@ -55,6 +55,7 @@ flags+=(-I"$contact" -I"$config" -isystem "$p/include/kokkos" -isystem "$p/inclu
 mpicxx "${flags[@]}" -c "$contact/4C_contact_constitutivelaw_mirco_execution.cpp" -o "$work/gate.o"
 mpicxx "${flags[@]}" -c "$here/4C_mirco_gate_test.cpp" -o "$work/test.o"
 mpicxx "$work/gate.o" "$work/test.o" -L"$p/lib" -Wl,-rpath,"$p/lib" -lkokkoscore "$blas" "${link[@]}" -o "$work/test"
+export LD_LIBRARY_PATH="$p/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 cmd=("$here/run.sh" --backend "$backend" --binary "$work/test" --cpus "$cpus")
 timeout -k 5s 120s "${cmd[@]}" --ranks 1 -- 100
 timeout -k 5s 120s "${cmd[@]}" -- 1000
