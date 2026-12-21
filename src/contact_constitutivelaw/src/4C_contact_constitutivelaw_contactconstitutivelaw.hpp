@@ -38,6 +38,13 @@ namespace CONTACT
       virtual double evaluate(const double gap, CONTACT::Node* cnode) = 0;
       virtual double evaluate_derivative(const double gap, CONTACT::Node* cnode) = 0;
 
+      /// Allow laws to reuse the pressure returned by evaluate() for the same gap and node.
+      virtual double evaluate_derivative(
+          const double gap, CONTACT::Node* cnode, const double /*pressure*/)
+      {
+        return evaluate_derivative(gap, cnode);
+      }
+
       /* \brief create Contact ConstitutiveLaw object given the id of the constitutive law in the
        * input file
        */

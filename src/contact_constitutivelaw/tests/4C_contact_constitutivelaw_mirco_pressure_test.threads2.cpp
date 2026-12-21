@@ -114,7 +114,10 @@ namespace
   //! test member function EvaluateDeriv
   TEST_F(MircoConstitutiveLawPressureTest, TestEvaluateDeriv)
   {
-    EXPECT_NEAR(coconstlaw_->evaluate_derivative(-12.0, cnode.get()), 1.17161352338802e-04, 1.e-10);
+    const double derivative = coconstlaw_->evaluate_derivative(-12.0, cnode.get());
+    EXPECT_NEAR(derivative, 1.17161352338802e-04, 1.e-10);
+    const double pressure = coconstlaw_->evaluate(-12.0, cnode.get());
+    EXPECT_NEAR(coconstlaw_->evaluate_derivative(-12.0, cnode.get(), pressure), derivative, 1.e-10);
     EXPECT_ANY_THROW(coconstlaw_->evaluate_derivative(-0.25, cnode.get()));
   }
 }  // namespace

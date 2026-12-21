@@ -124,6 +124,10 @@ namespace CONTACT
        * \return Derivative of the pressure responses from MIRCO
        */
       double evaluate_derivative(const double gap, CONTACT::Node* cnode) override;
+
+      /// Reuse the pressure from evaluate() and solve only at the perturbed gap.
+      double evaluate_derivative(
+          const double gap, CONTACT::Node* cnode, const double pressure) override;
       //@}
 
      private:

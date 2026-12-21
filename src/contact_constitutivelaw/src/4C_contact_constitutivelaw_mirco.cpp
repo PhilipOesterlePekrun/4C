@@ -154,6 +154,14 @@ double CONTACT::CONSTITUTIVELAW::MircoConstitutiveLaw::evaluate(
 double CONTACT::CONSTITUTIVELAW::MircoConstitutiveLaw::evaluate_derivative(
     const double gap, CONTACT::Node* cnode)
 {
+  return evaluate_derivative(gap, cnode, evaluate(gap, cnode));
+}
+
+/*----------------------------------------------------------------------*
+ *----------------------------------------------------------------------*/
+double CONTACT::CONSTITUTIVELAW::MircoConstitutiveLaw::evaluate_derivative(
+    const double gap, CONTACT::Node* cnode, const double pressure)
+{
   if (gap + params_.get_offset() > 0.0)
   {
     FOUR_C_THROW(
@@ -170,15 +178,11 @@ double CONTACT::CONSTITUTIVELAW::MircoConstitutiveLaw::evaluate_derivative(
   const RoughNode* roughNode = dynamic_cast<const RoughNode*>(cnode);
   auto topology = *roughNode->get_topology();
 
-  double pressure1 = 0.0;
+  // evaluate() returns the negative of the MIRCO pressure.
+  const double pressure1 = -pressure;
   double pressure2 = 0.0;
   double contact_area_fraction = 0.0;
   // using backward difference approach
-  MIRCO::Evaluate(pressure1, contact_area_fraction, -1.0 * (gap + params_.get_offset()),
-      params_.get_lateral_length(), params_.get_grid_size(), params_.get_tolerance(),
-      params_.get_max_iteration(), params_.get_composite_youngs(), params_.get_warm_starting_flag(),
-      params_.get_compliance_correction(), topology, roughNode->get_max_topology_height(),
-      *params_.get_mesh_grid(), params_.get_pressure_green_fun_flag());
   MIRCO::Evaluate(pressure2, contact_area_fraction,
       -(1 - params_.get_finite_difference_fraction()) * (gap + params_.get_offset()),
       params_.get_lateral_length(), params_.get_grid_size(), params_.get_tolerance(),
