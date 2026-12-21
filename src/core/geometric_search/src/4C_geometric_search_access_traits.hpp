@@ -19,6 +19,16 @@ FOUR_C_NAMESPACE_OPEN
 
 namespace Core::GeometricSearch
 {
+#ifdef FOUR_C_WITH_ARBORX
+  // The bounding volumes live in host vectors. Keep the search on the calling MPI
+  // rank's thread when the OpenMP team is reserved for MIRCO.
+#if defined(FOUR_C_WITH_MIRCO) && defined(KOKKOS_ENABLE_SERIAL)
+  using SearchExecutionSpace = Kokkos::Serial;
+#else
+  using SearchExecutionSpace = Kokkos::DefaultHostExecutionSpace;
+#endif
+#endif
+
   struct PrimitivesTag
   {
   };

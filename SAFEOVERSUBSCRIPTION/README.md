@@ -61,6 +61,11 @@ objects for FetchContent, including the September CUDA build's dependency
 clones. Each new build gets its own checkout of the pinned revision.
 No standalone MIRCO installation is needed.
 
+The rough-contact inputs require ArborX for the bounding volume search.
+Both presets fetch the 4C-pinned revision with MPI enabled. The search uses
+host vectors and runs on Kokkos Serial in these five builds, including CUDA.
+The selected MIRCO backend still handles the microscale solves.
+
 ## Run
 
 The examples use four WSL guest CPU IDs for a functional check. For multiscale

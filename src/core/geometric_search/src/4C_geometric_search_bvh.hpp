@@ -69,7 +69,7 @@ namespace Core::GeometricSearch
     }
 #else
 
-    using ExecutionSpace = Kokkos::DefaultExecutionSpace;
+    using ExecutionSpace = SearchExecutionSpace;
     using ArborXBoundingVolumeHierarchy =
         ArborX::BoundingVolumeHierarchy<typename ExecutionSpace::memory_space,
             ArborX::Details::AccessValues<Primitives>::value_type>;

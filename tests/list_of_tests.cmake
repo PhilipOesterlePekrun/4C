@@ -3068,8 +3068,8 @@ __four_c_test_restart(BASED_ON ${current} SAME_FILE NP 3 RESTART_STEP 4 REQUIRED
 four_c_test(TEST_FILE scatra_forced_hit_mean_8x8x8.4C.yaml NP 3 REQUIRED_DEPENDENCIES FFTW RETURN_AS current)
 __four_c_test_restart(BASED_ON ${current} SAME_FILE NP 3 RESTART_STEP 4 REQUIRED_DEPENDENCIES FFTW)
 
-four_c_test(TEST_FILE roughcontact2d_mirco_patchtest.4C.yaml NP 2 OMP_THREADS 2 REQUIRED_DEPENDENCIES MIRCO EXCLUDE_PLATFORM Darwin)
-four_c_test(TEST_FILE roughcontact2d_mirco_varying_roughness.4C.yaml NP 2 OMP_THREADS 2 REQUIRED_DEPENDENCIES MIRCO EXCLUDE_PLATFORM Darwin)
+four_c_test(TEST_FILE roughcontact2d_mirco_patchtest.4C.yaml NP 2 OMP_THREADS 2 REQUIRED_DEPENDENCIES MIRCO ArborX EXCLUDE_PLATFORM Darwin)
+four_c_test(TEST_FILE roughcontact2d_mirco_varying_roughness.4C.yaml NP 2 OMP_THREADS 2 REQUIRED_DEPENDENCIES MIRCO ArborX EXCLUDE_PLATFORM Darwin)
 
 # Special test cases which do not use the standard four_c_test functionality
 
